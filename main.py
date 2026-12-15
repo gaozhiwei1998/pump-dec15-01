@@ -184,8 +184,14 @@ def liquidation_ratio(state, mint):
     """What selling everything now would return, per lamport of cost."""
     pos = state.positions[mint]
     curve = state.curves[mint]
+    denominator = curve.virtual_token_reserves + pos.token_amount
+    if denominator <= 0 or curve.virtual_quote_reserves <= 0:
+        # Degenerate curve (drained/malformed replay state): treat the
+        # position as worthless so the stop-loss exit fires instead of
+        # dividing by zero and crashing the whole batch.
+        return 0.0
     gross = (curve.virtual_quote_reserves * pos.token_amount
-             / (curve.virtual_token_reserves + pos.token_amount))
+             / denominator)
     fee_bps = (state.hello["fees"]["protocol_bps_fallback"]
                + state.hello["fees"]["creator_bps_fallback"])
     net = gross * (1 - fee_bps / 10000)
